@@ -15,7 +15,8 @@ const mainOptions = {
   entryPoints: [
     path.join(ROOT, 'src/main/main.ts'),
     path.join(ROOT, 'src/main/preload.ts'),
-    path.join(ROOT, 'src/main/splashPreload.ts')
+    path.join(ROOT, 'src/main/splashPreload.ts'),
+    path.join(ROOT, 'src/main/mcpBridge.ts')
   ],
   outdir: MAIN_OUT,
   bundle: true,

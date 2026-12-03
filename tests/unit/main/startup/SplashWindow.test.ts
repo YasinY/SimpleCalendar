@@ -11,6 +11,8 @@ vi.mock('electron', async () => (await import('@tests/support/electronMock')).el
 const BACKGROUND_COLOR = '#1c1c1e';
 const READY_TO_SHOW = 'ready-to-show';
 const DID_FINISH_LOAD = 'did-finish-load';
+const WILL_NAVIGATE = 'will-navigate';
+const FOREIGN_URL = 'https://example.com/';
 const FIRST_INDEX = 0;
 const STATUS: UpdateStatus = { phase: UPDATE_PHASES.CHECKING, version: null, percent: null };
 
@@ -29,10 +31,21 @@ describe('SplashWindow', () => {
     expect(browserWindow().options).toMatchObject({
       ...SPLASH_WINDOW_OPTIONS,
       backgroundColor: BACKGROUND_COLOR,
-      webPreferences: { preload: SPLASH_PRELOAD_PATH, contextIsolation: true, nodeIntegration: false }
+      webPreferences: { preload: SPLASH_PRELOAD_PATH, contextIsolation: true, nodeIntegration: false, sandbox: true }
     });
     expect(browserWindow().removeMenu).toHaveBeenCalledTimes(1);
     expect(browserWindow().loadFile).toHaveBeenCalledWith(SPLASH_ENTRY_PATH);
+  });
+
+  it('blocks navigations and new windows of the splash window', () => {
+    new SplashWindow(BACKGROUND_COLOR);
+    const navigation = { url: FOREIGN_URL, preventDefault: vi.fn() };
+    const [openHandler] = browserWindow().webContents.setWindowOpenHandler.mock.calls[FIRST_INDEX] as unknown as [() => unknown];
+
+    invokeListener(webContentsListeners, WILL_NAVIGATE, navigation);
+
+    expect(navigation.preventDefault).toHaveBeenCalledTimes(1);
+    expect(openHandler()).toEqual({ action: 'deny' });
   });
 
   it('shows the window once it is ready and resolves shown', async () => {

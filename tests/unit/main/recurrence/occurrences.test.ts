@@ -4,6 +4,7 @@ import type { DateRange } from '@shared/dateRange';
 import type { Recurrence } from '@shared/recurrence';
 import type { RecurrenceFrequency } from '@shared/recurrenceFrequency';
 
+const MAX_OCCURRENCE_STEPS = 1000000;
 const NOTHING_SKIPPED: ReadonlySet<string> = new Set();
 const SINGLE_STEP = 1;
 const TWO_STEPS = 2;
@@ -42,6 +43,15 @@ describe('spanDays', () => {
 });
 
 describe('expandOccurrences', () => {
+  it.each(['zzz', 'NaN-NaN-NaN', undefined])('stops an open-ended series when the range end %s is not a date', (to) => {
+    let steps = 0;
+    const everythingSkipped = { has: () => (steps += 1) > 0 } as unknown as ReadonlySet<string>;
+    const brokenRange = { from: SEPTEMBER_FIRST, to } as DateRange;
+
+    expect(expandOccurrences(series(SEPTEMBER_FIRST, recurrence('daily')), brokenRange, everythingSkipped)).toEqual([]);
+    expect(steps).toBe(MAX_OCCURRENCE_STEPS);
+  });
+
   it('returns a non-recurring event inside the range once', () => {
     expect(expandOccurrences(series(SEPTEMBER_THIRD), SEPTEMBER, NOTHING_SKIPPED)).toEqual([SEPTEMBER_THIRD]);
   });

@@ -7,6 +7,7 @@ const BOOTSTRAP_FILES = [
   'src/main/main.ts',
   'src/main/preload.ts',
   'src/main/splashPreload.ts',
+  'src/main/mcpBridge.ts',
   'src/renderer/app.ts',
   'src/renderer/splash.ts'
 ];

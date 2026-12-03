@@ -6,5 +6,6 @@ export const DEFAULT_SETTINGS: Settings = {
   weatherCity: '',
   weatherLocation: null,
   viewMode: 'month',
-  autoUpdate: true
+  autoUpdate: true,
+  mcpEnabled: false
 };

@@ -1,8 +1,8 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CoverageReport } from 'monocart-coverage-reports';
-import { MAIN_RAW_COVERAGE_DIR, RENDERER_RAW_COVERAGE_DIR, REPORT_DIR } from './coveragePaths';
+import { MAIN_RAW_COVERAGE_DIR, PROJECT_ROOT, RENDERER_RAW_COVERAGE_DIR, REPORT_DIR } from './coveragePaths';
 
 const REPORT_NAME = 'SimpleCalendar E2E';
 const BUNDLE_PATH_PATTERN = /[\\/]out[\\/](main|renderer)[\\/]/;
@@ -14,10 +14,11 @@ const UNCOVERED_COUNT = 0;
 const LINE_LIST_SEPARATOR = ', ';
 
 const RUNTIME_DEAD_LINES: Record<string, number[]> = {
+  'src/main/mcp/mcpPort.ts': [8, 10],
   'src/main/reminders/reminderRules.ts': [20, 21],
   'src/main/reminders/ReminderScheduler.ts': [18],
   'src/main/storage/schema.ts': [27, 36],
-  'src/main/startup/SplashWindow.ts': [48, 54, 58],
+  'src/main/startup/SplashWindow.ts': [50, 56, 60],
   'src/main/startup/StartupSequence.ts': [27],
   'src/main/startup/splashDuration.ts': [7, 9],
   'src/main/tray/TrayManager.ts': [9],
@@ -65,6 +66,10 @@ function toSourceRelativePath(filePath: string): string {
   return index === -1 ? normalized : normalized.slice(index);
 }
 
+function isProjectSource(sourcePath: string): boolean {
+  return existsSync(path.join(PROJECT_ROOT, toSourceRelativePath(sourcePath)));
+}
+
 function isIncomplete(count: number | string): boolean {
   return typeof count === 'string' || count === UNCOVERED_COUNT;
 }
@@ -96,7 +101,7 @@ export async function generateCoverageReport(): Promise<void> {
     name: REPORT_NAME,
     outputDir: REPORT_DIR,
     reports: [['v8'], ['console-details'], ['json-summary']],
-    sourceFilter: (sourcePath) => SOURCE_PATH_PATTERN.test(sourcePath) && !sourcePath.includes(NODE_MODULES_SEGMENT) && !sourcePath.endsWith(GENERATED_CITIES_FILE),
+    sourceFilter: (sourcePath) => SOURCE_PATH_PATTERN.test(sourcePath) && !sourcePath.includes(NODE_MODULES_SEGMENT) && !sourcePath.endsWith(GENERATED_CITIES_FILE) && isProjectSource(sourcePath),
     sourcePath: toSourceRelativePath,
     cleanCache: true
   });

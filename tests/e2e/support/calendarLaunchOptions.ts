@@ -5,4 +5,5 @@ export interface CalendarLaunchOptions {
   legacyEvents: unknown[] | null;
   settings: Partial<Settings> | null;
   visible: boolean;
+  mcpPort: number;
 }

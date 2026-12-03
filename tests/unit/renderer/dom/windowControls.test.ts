@@ -14,6 +14,8 @@ function createApiMock(): CalendarApi {
     getSettings: vi.fn(),
     updateSettings: vi.fn(),
     getAppVersion: vi.fn(),
+    getMcpStatus: vi.fn(),
+    onEventsChanged: vi.fn(),
     minimizeWindow: vi.fn(),
     toggleMaximizeWindow: vi.fn(),
     hideWindow: vi.fn()

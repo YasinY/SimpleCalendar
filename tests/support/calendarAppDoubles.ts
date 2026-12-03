@@ -15,6 +15,7 @@ import type { TimeGridRenderer } from '@renderer/views/timeGridRenderer';
 import type { WeatherPresenter } from '@renderer/weather/weatherPresenter';
 import type { CalendarApi } from '@shared/calendarApi';
 import type { CalendarEvent } from '@shared/calendarEvent';
+import type { McpStatus } from '@shared/mcpStatus';
 import type { Settings } from '@shared/settings';
 import type { ViewMode } from '@shared/viewMode';
 import { createCalendarEvent } from './calendarEventFactory';
@@ -24,6 +25,7 @@ const FACTORY_NOT_CALLED = 'factory was not called';
 const VIEW_MODE_ORDER: ViewMode[] = ['month', 'week', 'day'];
 const DEFAULT_SCOPE = 'series';
 export const FAKE_APP_VERSION = '1.2.3';
+export const FAKE_MCP_STATUS: McpStatus = { state: 'running', url: 'http://127.0.0.1:47821/mcp', token: 'fake-token' };
 
 type MockedMethods<T> = { [Key in keyof T]: T[Key] extends (...args: infer Args) => infer Result ? Mock<(...args: Args) => Result> : T[Key] };
 
@@ -93,6 +95,8 @@ export function createCalendarApiMock(settings: Settings, events: CalendarEvent[
     getSettings: vi.fn<CalendarApi['getSettings']>(async () => settings),
     updateSettings: vi.fn<CalendarApi['updateSettings']>(async (patch) => ({ ...settings, ...patch })),
     getAppVersion: vi.fn<CalendarApi['getAppVersion']>(async () => FAKE_APP_VERSION),
+    getMcpStatus: vi.fn<CalendarApi['getMcpStatus']>(async () => FAKE_MCP_STATUS),
+    onEventsChanged: vi.fn<CalendarApi['onEventsChanged']>(),
     minimizeWindow: vi.fn<CalendarApi['minimizeWindow']>(),
     toggleMaximizeWindow: vi.fn<CalendarApi['toggleMaximizeWindow']>(),
     hideWindow: vi.fn<CalendarApi['hideWindow']>()
@@ -109,7 +113,7 @@ export function createCalendarAppDoubles(): CalendarAppDoubles {
   const monthView: MonthViewDouble = { element: document.createElement(ELEMENT_TAGS.CONTAINER), render: vi.fn() };
   const timeGridView: TimeGridViewDouble = { element: document.createElement(ELEMENT_TAGS.CONTAINER), start: vi.fn(), render: vi.fn() };
   const eventDialog: EventDialogDouble = { openForDate: vi.fn(), openForEvent: vi.fn(), close: vi.fn() };
-  const settingsDialog: SettingsDialogDouble = { open: vi.fn(), close: vi.fn(), showVersion: vi.fn() };
+  const settingsDialog: SettingsDialogDouble = { open: vi.fn(), close: vi.fn(), showVersion: vi.fn(), showMcpStatus: vi.fn() };
   const scopePrompt: ScopePromptDouble = { choose: vi.fn(async () => DEFAULT_SCOPE) };
   const weather: WeatherDouble = { start: vi.fn(), configure: vi.fn(async () => {}) };
   const dayChangeWatcher: DayChangeWatcherDouble = { start: vi.fn() };

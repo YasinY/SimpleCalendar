@@ -67,6 +67,11 @@ export class EventStore {
       .sort(byDateThenTime);
   }
 
+  findById(id: string): CalendarEvent | undefined {
+    const stored = this.#find(id);
+    return stored && toOccurrence(stored, stored.date);
+  }
+
   save(input: EventInput): CalendarEvent {
     const existing = this.#find(input.id);
     const stored = toStoredEvent(existing?.id ?? randomUUID(), resolveSeriesStart(existing, input), input);

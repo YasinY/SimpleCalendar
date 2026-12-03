@@ -9,6 +9,8 @@ function createRegistrar(listeners: ListenerMap) {
   });
 }
 
+export const LOADED_PAGE_URL = 'file:///app/out/renderer/index.html';
+
 export const appListeners: ListenerMap = new Map();
 export const ipcHandlers: ListenerMap = new Map();
 export const ipcListeners: ListenerMap = new Map();
@@ -22,7 +24,9 @@ export class FakeBrowserWindow {
   readonly webContents = {
     on: createRegistrar(webContentsListeners),
     once: createRegistrar(webContentsListeners),
-    send: vi.fn()
+    send: vi.fn(),
+    setWindowOpenHandler: vi.fn(),
+    getURL: vi.fn(() => LOADED_PAGE_URL)
   };
   readonly removeMenu = vi.fn();
   readonly loadFile = vi.fn(() => Promise.resolve());

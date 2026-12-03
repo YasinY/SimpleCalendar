@@ -1,6 +1,7 @@
 import type { CalendarEvent } from './calendarEvent';
 import type { DateRange } from './dateRange';
 import type { EventInput } from './eventInput';
+import type { McpStatus } from './mcpStatus';
 import type { OccurrenceRef } from './occurrenceRef';
 import type { Settings } from './settings';
 
@@ -13,6 +14,8 @@ export interface CalendarApi {
   getSettings(): Promise<Settings>;
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
   getAppVersion(): Promise<string>;
+  getMcpStatus(): Promise<McpStatus>;
+  onEventsChanged(listener: () => void): void;
   minimizeWindow(): void;
   toggleMaximizeWindow(): void;
   hideWindow(): void;

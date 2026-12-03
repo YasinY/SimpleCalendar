@@ -1745,6 +1745,34 @@ html[data-transition="picker-backward"]::view-transition-new(date-picker-grid) {
   letter-spacing: var(--text-fine-print-tracking);
 }
 
+.connection {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-xs) var(--space-md);
+  margin: 0;
+  color: var(--color-ink-muted-48);
+  font-size: var(--text-fine-print-size);
+  font-weight: var(--text-fine-print-weight);
+  line-height: var(--text-fine-print-line);
+  letter-spacing: var(--text-fine-print-tracking);
+}
+
+.connection__value {
+  margin: 0;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.connection__value--copyable {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  -webkit-user-select: all;
+  user-select: all;
+}
+
+.connection__value[data-state='failed'] {
+  color: var(--color-danger);
+}
+
 .field__inline {
   display: flex;
   align-items: center;

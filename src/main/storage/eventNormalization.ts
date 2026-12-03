@@ -1,14 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { isPlainObject } from './plainObject';
+import { isIsoDate, isTime } from '@main/validation/eventFieldSchemas';
+import { MAX_COLOR_LENGTH, MAX_NOTES_LENGTH, MAX_REMINDER_MINUTES, MAX_TITLE_LENGTH } from '@main/validation/eventLimits';
 import { daysBetween, shiftIsoDate } from '@shared/isoDate';
 import type { StoredEvent, StoredRecurrence } from './storedEvent';
 import type { CalendarEvent } from '@shared/calendarEvent';
 import type { EventInput } from '@shared/eventInput';
-import type { RecurrenceFrequency } from '@shared/recurrenceFrequency';
+import { RECURRENCE_FREQUENCIES, type RecurrenceFrequency } from '@shared/recurrenceFrequency';
 
 const EMPTY_TEXT = '';
 const DEFAULT_RECURRENCE_INTERVAL = 1;
-const RECURRENCE_FREQUENCIES: ReadonlySet<string> = new Set<RecurrenceFrequency>(['daily', 'weekly', 'monthly', 'yearly']);
+const NO_REMINDER_DELAY = 0;
+const TEXT_START = 0;
+const KNOWN_RECURRENCE_FREQUENCIES: ReadonlySet<string> = new Set(RECURRENCE_FREQUENCIES);
 
 export const NO_RECURRENCE: StoredRecurrence = {
   recurrenceFrequency: null,
@@ -21,7 +25,7 @@ function isNonEmptyString(value: unknown): value is string {
 }
 
 function isRecurrenceFrequency(value: unknown): value is RecurrenceFrequency {
-  return typeof value === 'string' && RECURRENCE_FREQUENCIES.has(value);
+  return typeof value === 'string' && KNOWN_RECURRENCE_FREQUENCIES.has(value);
 }
 
 function toStoredInterval(value: unknown): number {
@@ -29,24 +33,25 @@ function toStoredInterval(value: unknown): number {
 }
 
 export function toStoredEndDate(date: string, endDate: unknown): string | null {
-  return isNonEmptyString(endDate) && endDate > date ? endDate : null;
+  return isIsoDate(endDate) && endDate > date ? endDate : null;
 }
 
 export function toStoredEndTime(startTime: string, endTime: unknown, spansMultipleDays: boolean): string | null {
-  if (!isNonEmptyString(endTime)) return null;
+  if (!isTime(endTime)) return null;
   return spansMultipleDays || endTime > startTime ? endTime : null;
 }
 
-export function toStoredText(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : EMPTY_TEXT;
+export function toStoredText(value: unknown, maxLength: number): string {
+  return typeof value === 'string' ? value.trim().slice(TEXT_START, maxLength) : EMPTY_TEXT;
 }
 
 export function toStoredColor(color: unknown): string | null {
-  return isNonEmptyString(color) ? color : null;
+  return isNonEmptyString(color) && color.length <= MAX_COLOR_LENGTH ? color : null;
 }
 
 export function toStoredReminder(reminderMinutes: unknown): number | null {
-  return typeof reminderMinutes === 'number' && Number.isFinite(reminderMinutes) ? reminderMinutes : null;
+  if (typeof reminderMinutes !== 'number' || !Number.isInteger(reminderMinutes)) return null;
+  return reminderMinutes >= NO_REMINDER_DELAY && reminderMinutes <= MAX_REMINDER_MINUTES ? reminderMinutes : null;
 }
 
 export function toStoredRecurrence(recurrence: unknown): StoredRecurrence {
@@ -54,7 +59,7 @@ export function toStoredRecurrence(recurrence: unknown): StoredRecurrence {
   return {
     recurrenceFrequency: recurrence.frequency,
     recurrenceInterval: toStoredInterval(recurrence.interval),
-    recurrenceUntil: isNonEmptyString(recurrence.until) ? recurrence.until : null
+    recurrenceUntil: isIsoDate(recurrence.until) ? recurrence.until : null
   };
 }
 
@@ -68,8 +73,8 @@ export function toStoredEvent(id: string, date: string, input: EventInput): Stor
     time: input.time,
     endTime: toStoredEndTime(input.time, input.endTime, endDate !== null),
     allDay: input.allDay === true,
-    title: toStoredText(input.title),
-    notes: toStoredText(input.notes),
+    title: toStoredText(input.title, MAX_TITLE_LENGTH),
+    notes: toStoredText(input.notes, MAX_NOTES_LENGTH),
     color: toStoredColor(input.color),
     reminderMinutes: toStoredReminder(input.reminderMinutes),
     ...toStoredRecurrence(input.recurrence),
@@ -84,10 +89,10 @@ export function normalizeStoredEvent(raw: Partial<CalendarEvent>): StoredEvent {
     date,
     endDate: toStoredEndDate(date, raw.endDate),
     time: typeof raw.time === 'string' ? raw.time : EMPTY_TEXT,
-    endTime: isNonEmptyString(raw.endTime) ? raw.endTime : null,
+    endTime: isTime(raw.endTime) ? raw.endTime : null,
     allDay: raw.allDay === true,
-    title: toStoredText(raw.title),
-    notes: toStoredText(raw.notes),
+    title: toStoredText(raw.title, MAX_TITLE_LENGTH),
+    notes: toStoredText(raw.notes, MAX_NOTES_LENGTH),
     color: toStoredColor(raw.color),
     reminderMinutes: toStoredReminder(raw.reminderMinutes),
     ...toStoredRecurrence(raw.recurrence),

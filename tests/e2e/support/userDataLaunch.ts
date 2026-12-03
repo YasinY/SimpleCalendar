@@ -10,6 +10,10 @@ import type { RunningCalendar } from './runningCalendar';
 const USER_DATA_ENV_VARIABLE = 'SIMPLECALENDAR_USER_DATA';
 const V8_COVERAGE_ENV_VARIABLE = 'NODE_V8_COVERAGE';
 const REQUIRE_FLAG = '-r';
+const MCP_PORT_ENV_VARIABLE = 'SIMPLECALENDAR_MCP_PORT';
+const ANY_FREE_PORT = '0';
+const PORTABLE_BUILD_ENV_VARIABLE = 'SIMPLECALENDAR_E2E_PORTABLE_BUILD';
+const ENABLED_FLAG = '1';
 const USER_DATA_PREFIX = 'simplecalendar-e2e-storage-';
 const HIDDEN_LAUNCH_FLAG = '--hidden';
 const USER_DATA_DIR_SWITCH = '--user-data-dir=';
@@ -18,6 +22,7 @@ const OFFSCREEN_WINDOWS_HOOK_PATH = path.join(__dirname, 'offscreenWindows.cjs')
 
 export interface UserDataLaunchOptions {
   mainProcessHooks: boolean;
+  portableBuild: boolean;
   userDataOverride: boolean;
   splashMinimumMs: number;
 }
@@ -31,6 +36,7 @@ export interface MainProcessHookGlobals {
 
 export const DEFAULT_USER_DATA_LAUNCH_OPTIONS: UserDataLaunchOptions = {
   mainProcessHooks: false,
+  portableBuild: false,
   userDataOverride: true,
   splashMinimumMs: NO_SPLASH_DELAY_MS
 };
@@ -50,6 +56,7 @@ export function buildUserDataEnvironment(userData: string, splashMinimumMs = NO_
     ...(process.env as Record<string, string>),
     [V8_COVERAGE_ENV_VARIABLE]: MAIN_RAW_COVERAGE_DIR,
     [USER_DATA_ENV_VARIABLE]: userData,
+    [MCP_PORT_ENV_VARIABLE]: ANY_FREE_PORT,
     [SPLASH_MINIMUM_ENV_VARIABLE]: String(splashMinimumMs)
   };
 }
@@ -59,8 +66,12 @@ function withoutUserDataOverride(environment: Record<string, string>): Record<st
   return rest;
 }
 
-function buildEnvironment(userData: string, { userDataOverride, splashMinimumMs }: UserDataLaunchOptions): Record<string, string> {
-  const environment = buildUserDataEnvironment(userData, splashMinimumMs);
+function withBuildKind(environment: Record<string, string>, portableBuild: boolean): Record<string, string> {
+  return portableBuild ? { ...environment, [PORTABLE_BUILD_ENV_VARIABLE]: ENABLED_FLAG } : environment;
+}
+
+function buildEnvironment(userData: string, { userDataOverride, splashMinimumMs, portableBuild }: UserDataLaunchOptions): Record<string, string> {
+  const environment = withBuildKind(buildUserDataEnvironment(userData, splashMinimumMs), portableBuild);
   return userDataOverride ? environment : withoutUserDataOverride(environment);
 }
 

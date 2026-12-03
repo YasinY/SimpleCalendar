@@ -1,23 +1,21 @@
 import { readJsonFile, writeJsonFile } from './jsonFile';
-import { isPlainObject } from './plainObject';
-import { pickKnownKeys } from './settingsNormalization';
+import { pickValidSettings } from './settingsNormalization';
 import type { Settings } from '@shared/settings';
+
+const NO_CHANGES = 0;
 
 export class SettingsStore {
   readonly #filePath: string;
-  readonly #knownKeys: string[];
   #settings: Settings;
 
-  constructor(filePath: string, defaults: Settings, settings: Settings) {
+  constructor(filePath: string, settings: Settings) {
     this.#filePath = filePath;
-    this.#knownKeys = Object.keys(defaults);
     this.#settings = settings;
   }
 
   static load(filePath: string, defaults: Settings): SettingsStore {
     const stored = readJsonFile<unknown>(filePath, {});
-    const known = isPlainObject(stored) ? pickKnownKeys(stored, Object.keys(defaults)) : {};
-    return new SettingsStore(filePath, defaults, { ...defaults, ...known });
+    return new SettingsStore(filePath, { ...defaults, ...pickValidSettings(stored) });
   }
 
   getAll(): Settings {
@@ -25,8 +23,9 @@ export class SettingsStore {
   }
 
   update(patch: unknown): Settings {
-    if (!isPlainObject(patch)) return this.getAll();
-    this.#settings = { ...this.#settings, ...pickKnownKeys(patch, this.#knownKeys) };
+    const changes = pickValidSettings(patch);
+    if (Object.keys(changes).length === NO_CHANGES) return this.getAll();
+    this.#settings = { ...this.#settings, ...changes };
     writeJsonFile(this.#filePath, this.#settings);
     return this.getAll();
   }

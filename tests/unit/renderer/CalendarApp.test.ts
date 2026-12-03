@@ -20,6 +20,7 @@ import {
   createCalendarAppDoubles,
   createCalendarElements,
   FAKE_APP_VERSION,
+  FAKE_MCP_STATUS,
   type CalendarApiMock,
   type CalendarAppDoubles
 } from '@tests/support/calendarAppDoubles';
@@ -84,7 +85,8 @@ const SETTINGS_PATCH: SettingsPatch = {
   theme: DEFAULT_SETTINGS.theme,
   weatherCity: WEATHER_CITY,
   weatherLocation: WEATHER_LOCATION,
-  autoUpdate: DEFAULT_SETTINGS.autoUpdate
+  autoUpdate: DEFAULT_SETTINGS.autoUpdate,
+  mcpEnabled: DEFAULT_SETTINGS.mcpEnabled
 };
 const NEW_EVENT_INPUT: EventInput = { date: TODAY_ISO, time: SLOT_TIME, title: EVENT_TITLE };
 
@@ -530,6 +532,20 @@ describe('CalendarApp', () => {
     });
   });
 
+  describe('external changes', () => {
+    it('reloads the visible events when the main process reports a change', async () => {
+      await startApp();
+      const notifyChange = api.onEventsChanged.mock.calls[0][0];
+      api.getEvents.mockResolvedValueOnce([]);
+
+      notifyChange();
+      await flushPromises();
+
+      expect(api.getEvents).toHaveBeenCalledTimes(2);
+      expect(doubles.monthView.render).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe('settings', () => {
     it('shows the app version in the settings dialog', async () => {
       await startApp();
@@ -542,6 +558,13 @@ describe('CalendarApp', () => {
       const loadedSettings = await api.getSettings.mock.results[0].value;
       await click(elements.settingsButton);
       expect(doubles.settingsDialog.open).toHaveBeenCalledExactlyOnceWith(loadedSettings);
+    });
+
+    it('shows the current mcp status whenever the settings dialog opens', async () => {
+      await startApp();
+      expect(api.getMcpStatus).not.toHaveBeenCalled();
+      await click(elements.settingsButton);
+      expect(doubles.settingsDialog.showMcpStatus).toHaveBeenCalledExactlyOnceWith(FAKE_MCP_STATUS);
     });
 
     it('saves unchanged city settings without reconfiguring the weather', async () => {

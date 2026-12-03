@@ -45,6 +45,12 @@ afterEach(() => {
 });
 
 describe('openStorage across restarts', () => {
+  it('skips legacy entries that are not objects instead of failing to start', () => {
+    writeFileSync(path.join(userData, LEGACY_EVENTS_FILE_NAME), JSON.stringify([null, 'text', ...LEGACY_EVENTS]));
+
+    expect(startSession().events.getBetween(JANUARY)).toHaveLength(LEGACY_EVENTS.length);
+  });
+
   it('imports legacy events once, normalizes them and keeps them after a restart', () => {
     const first = startSession();
     const imported = first.events.getBetween(JANUARY);

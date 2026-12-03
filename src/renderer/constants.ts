@@ -1,4 +1,6 @@
 import type { SelectOption } from './selectOption';
+import type { McpState } from '@shared/mcpState';
+import { REMINDER_MINUTES, type ReminderMinutes } from '@shared/reminderMinutes';
 import type { RecurrenceFrequency } from '@shared/recurrenceFrequency';
 import type { SeriesScope } from '@shared/seriesScope';
 import type { Theme } from '@shared/theme';
@@ -40,8 +42,14 @@ export const THEME_OPTIONS: SelectOption[] = [
   { value: THEMES.DARK, label: 'Dunkel' }
 ];
 
+export const MCP_STATE_LABELS: Record<McpState, string> = {
+  stopped: 'Ausgeschaltet',
+  running: 'Aktiv',
+  failed: 'Start fehlgeschlagen: Der Port ist bereits belegt.'
+};
+
 export const DEFAULT_EVENT_TIME = '09:00';
-export const ALL_DAY_TIME = '00:00';
+export { ALL_DAY_TIME } from '@shared/allDayTime';
 export const NO_END_TIME = '';
 export const NO_NOTES = '';
 export const ALL_DAY_LABEL = 'Ganztägig';
@@ -60,14 +68,18 @@ export const SWATCH_CLASS_PREFIX = 'swatch--';
 
 export const REMINDER_NONE_VALUE = '';
 
+const REMINDER_LABELS: Record<ReminderMinutes, string> = {
+  0: 'Zur Zeit des Ereignisses',
+  5: '5 Minuten vorher',
+  15: '15 Minuten vorher',
+  30: '30 Minuten vorher',
+  60: '1 Stunde vorher',
+  1440: '1 Tag vorher'
+};
+
 export const REMINDER_OPTIONS: SelectOption[] = [
   { value: REMINDER_NONE_VALUE, label: 'Keine' },
-  { value: '0', label: 'Zur Zeit des Ereignisses' },
-  { value: '5', label: '5 Minuten vorher' },
-  { value: '15', label: '15 Minuten vorher' },
-  { value: '30', label: '30 Minuten vorher' },
-  { value: '60', label: '1 Stunde vorher' },
-  { value: '1440', label: '1 Tag vorher' }
+  ...REMINDER_MINUTES.map((minutes) => ({ value: String(minutes), label: REMINDER_LABELS[minutes] }))
 ];
 
 export const DIALOG_LABELS = {

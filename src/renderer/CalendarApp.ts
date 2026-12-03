@@ -89,11 +89,12 @@ export class CalendarApp {
 
     this.#bindNavigation();
     this.#bindViewSwitcher();
-    elements.settingsButton.addEventListener('click', () => this.#settingsDialog.open(this.#settings));
+    elements.settingsButton.addEventListener('click', () => this.#openSettings());
   }
 
   async start(): Promise<void> {
     void this.#api.getAppVersion().then((version) => this.#settingsDialog.showVersion(version));
+    this.#api.onEventsChanged(() => void this.#reloadEvents());
     this.#settings = await this.#api.getSettings();
     this.#viewMode = resolveViewMode(this.#settings.viewMode);
     this.#viewDate = this.#config.normalize(new Date());
@@ -106,6 +107,11 @@ export class CalendarApp {
 
   get #config(): ViewModeConfig {
     return VIEW_MODE_CONFIG[this.#viewMode];
+  }
+
+  #openSettings(): void {
+    this.#settingsDialog.open(this.#settings);
+    void this.#api.getMcpStatus().then((status) => this.#settingsDialog.showMcpStatus(status));
   }
 
   #bindNavigation(): void {

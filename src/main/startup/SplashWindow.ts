@@ -1,6 +1,7 @@
 import { BrowserWindow } from 'electron';
 import { SPLASH_ENTRY_PATH, SPLASH_PRELOAD_PATH, SPLASH_WINDOW_OPTIONS } from './startupConstants';
 import type { SplashPresenter } from './splashPresenter';
+import { lockNavigation } from '@main/windowSecurity';
 import { IPC_CHANNELS } from '@shared/ipcChannels';
 import type { UpdateStatus } from '@shared/updateStatus';
 
@@ -20,10 +21,11 @@ export class SplashWindow implements SplashPresenter {
         preload: SPLASH_PRELOAD_PATH,
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: false
+        sandbox: true
       }
     });
     window.removeMenu();
+    lockNavigation(window.webContents);
     this.#shown = new Promise((resolve) => {
       window.once(READY_TO_SHOW_EVENT, () => {
         window.show();

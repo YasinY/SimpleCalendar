@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { DEFAULT_LAUNCH_OPTIONS, expect, test } from './support/calendarFixture';
+import { failCityCatalog, holdCityCatalog } from './support/cityCatalogRequests';
 import { openSettings, saveSettings, SETTINGS_SELECTORS, typeCity } from './support/settingsDialogActions';
 import { HAMBURG_COORDINATES, mockForecast } from './support/weatherRoutes';
 import { PROJECT_ROOT } from './support/coveragePaths';
@@ -31,6 +32,12 @@ const ESCAPE_KEY = 'Escape';
 const ARROW_DOWN_KEY = 'ArrowDown';
 const ARROW_UP_KEY = 'ArrowUp';
 const ENTER_KEY = 'Enter';
+const UNHANDLED_KEY = 'Home';
+const CITY_SEARCH_WARNING = 'city search failed';
+const WARNING_SEPARATOR = ' ';
+const ACTIVE_OPTION_ATTRIBUTE = 'aria-activedescendant';
+const FIRST_OPTION_ID = 'cityOption-0';
+const SCROLLED_TO_TOP = 0;
 const HAMBURG_DETAILS = 'Hamburg, Deutschland';
 const LARGEST_LOCAL_CITY = 'Berlin';
 const RENDERED_WINDOW = 16;
@@ -82,6 +89,10 @@ function clearTransitionLog(page: Page): Promise<void> {
   return page.evaluate((logKey) => {
     (window as unknown as Record<string, string[]>)[logKey].length = 0;
   }, TRANSITION_LOG_KEY);
+}
+
+function readSuggestionScrollTop(page: Page): Promise<number> {
+  return page.locator(SETTINGS_SELECTORS.CITY_PICKER).evaluate((picker) => picker.scrollTop);
 }
 
 function readIconRotation(page: Page): Promise<string> {
@@ -271,5 +282,74 @@ test.describe('city suggestions', () => {
     await page.locator(SETTINGS_SELECTORS.SUBMIT).click();
     await expect(page.locator(WEATHER_BADGE)).toBeVisible();
     await expect.poll(() => readStoredSettings(userData).weatherLocation?.name).toBe(SEEDED_CITY);
+  });
+
+  test('opens the full list when clicking into the field', async ({ calendar: { page } }) => {
+    await openSettings(page);
+
+    await page.locator(SETTINGS_SELECTORS.CITY).click();
+
+    await expect(page.locator(SETTINGS_SELECTORS.CITY_PICKER)).toBeVisible();
+    await expect(page.locator(SETTINGS_SELECTORS.CITY_OPTION).first().locator(SETTINGS_SELECTORS.CITY_OPTION_NAME)).toHaveText(LARGEST_LOCAL_CITY);
+  });
+
+  test('opens the list with arrow down and keeps the wrapped active option in view', async ({ calendar: { page } }) => {
+    await openSettings(page);
+    const cityInput = page.locator(SETTINGS_SELECTORS.CITY);
+    const picker = page.locator(SETTINGS_SELECTORS.CITY_PICKER);
+
+    await cityInput.focus();
+    await page.keyboard.press(ARROW_UP_KEY);
+    await expect(picker).toBeHidden();
+    await page.keyboard.press(ARROW_DOWN_KEY);
+    await expect(picker).toBeVisible();
+    await expect(cityInput).toHaveAttribute(ACTIVE_OPTION_ATTRIBUTE, FIRST_OPTION_ID);
+
+    await page.keyboard.press(UNHANDLED_KEY);
+    await expect(picker).toBeVisible();
+
+    await page.keyboard.press(ARROW_UP_KEY);
+    await expect(cityInput).not.toHaveAttribute(ACTIVE_OPTION_ATTRIBUTE, FIRST_OPTION_ID);
+    await expect.poll(() => readSuggestionScrollTop(page)).toBeGreaterThan(SCROLLED_TO_TOP);
+
+    await page.keyboard.press(ARROW_DOWN_KEY);
+    await expect(cityInput).toHaveAttribute(ACTIVE_OPTION_ATTRIBUTE, FIRST_OPTION_ID);
+    await expect.poll(() => readSuggestionScrollTop(page)).toBe(SCROLLED_TO_TOP);
+  });
+
+  test('saves the best match when the typed text was not picked', async ({ calendar: { page, userData } }) => {
+    await mockForecast(page, FORECAST);
+    await openSettings(page);
+
+    await typeCity(page, CITY_QUERY, KEEP_TEXT);
+    await expect(page.locator(SETTINGS_SELECTORS.CITY_PICKER)).toBeVisible();
+    await page.locator(SETTINGS_SELECTORS.CITY).blur();
+    await page.locator(SETTINGS_SELECTORS.SUBMIT).click();
+
+    await expect.poll(() => readStoredSettings(userData).weatherLocation?.name).toBe(SEEDED_CITY);
+  });
+
+  test('shows only the suggestions for the latest text while the catalog is still loading', async ({ calendar: { app, page } }) => {
+    const releaseCatalog = await holdCityCatalog(app);
+    await openSettings(page);
+    const cityInput = page.locator(SETTINGS_SELECTORS.CITY);
+
+    await cityInput.fill(AMBIGUOUS_QUERY);
+    await cityInput.fill(CITY_QUERY);
+    await releaseCatalog();
+
+    await expect(page.locator(SETTINGS_SELECTORS.CITY_OPTION).first().locator(SETTINGS_SELECTORS.CITY_OPTION_NAME)).toHaveText(SEEDED_CITY);
+  });
+
+  test('keeps the list closed and logs a warning when the catalog cannot be loaded', async ({ calendar: { app, page } }) => {
+    const warnings: string[] = [];
+    page.on('console', (message) => warnings.push(message.text()));
+    await failCityCatalog(app);
+    await openSettings(page);
+
+    await typeCity(page, CITY_QUERY, KEEP_TEXT);
+
+    await expect.poll(() => warnings.join(WARNING_SEPARATOR)).toContain(CITY_SEARCH_WARNING);
+    await expect(page.locator(SETTINGS_SELECTORS.CITY_PICKER)).toBeHidden();
   });
 });

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self' https://geocoding-api.open-meteo.com https://api.open-meteo.com">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self' https://geocoding-api.open-meteo.com https://api.open-meteo.com">
   <title>Kalender</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -190,6 +190,22 @@
           <span class="checkbox__label">Updates beim Start automatisch installieren</span>
         </label>
         <p class="field__hint">Abschalten wird nicht empfohlen: Ohne automatische Updates bekommst du keine Fehlerbehebungen und neuen Funktionen.</p>
+      </div>
+
+      <div class="field">
+        <label class="checkbox">
+          <input class="checkbox__input" type="checkbox" data-settings-mcp-enabled>
+          <span class="checkbox__label">KI-Zugriff über MCP erlauben</span>
+        </label>
+        <p class="field__hint">KI-Assistenten auf diesem Rechner können damit Termine lesen, anlegen, ändern und löschen. Der Zugriff ist nur lokal und nur mit dem Token möglich.</p>
+        <dl class="connection">
+          <dt class="connection__term">Status</dt>
+          <dd class="connection__value" data-settings-mcp-state></dd>
+          <dt class="connection__term">Adresse</dt>
+          <dd class="connection__value connection__value--copyable" data-settings-mcp-url></dd>
+          <dt class="connection__term">Token</dt>
+          <dd class="connection__value connection__value--copyable" data-settings-mcp-token></dd>
+        </dl>
       </div>
 
       <footer class="dialog__footer">

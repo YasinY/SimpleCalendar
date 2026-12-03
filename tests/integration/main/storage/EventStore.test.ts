@@ -101,6 +101,14 @@ describe('EventStore', () => {
     expect(saved.id).not.toBe(UNKNOWN_ID);
   });
 
+  it('finds a stored event by id and reports unknown ids as missing', () => {
+    const store = createStore();
+    const saved = store.save(SERIES_INPUT);
+
+    expect(store.findById(saved.id)).toEqual(saved);
+    expect(store.findById(UNKNOWN_ID)).toBeUndefined();
+  });
+
   it('deletes events and reports unknown ids', () => {
     const store = createStore();
     const event = store.save({ date: '2026-09-16', time: '09:00', title: 'x' });

@@ -282,6 +282,13 @@ test('registers hidden autostart when running as a packaged app', async () => {
   await closeCalendar(running);
 });
 
+test('skips autostart when the packaged app runs without an installation', async () => {
+  const running = await launchInFreshUserData({ mainProcessHooks: true, portableBuild: true });
+  const registered = await running.app.evaluate(() => (globalThis as unknown as MainProcessHookGlobals).__e2eLoginItemSettings);
+  expect(registered).toEqual([]);
+  await closeCalendar(running);
+});
+
 test('checks for updates as a packaged app and logs failed update checks', async () => {
   const running = await launchInFreshUserData({ mainProcessHooks: true });
   await expect.poll(() => readConsoleMessages(running.app)).toContain(UPDATE_CHECK_MESSAGE);

@@ -19,6 +19,10 @@ const calendarApi: CalendarApi = {
   getSettings: () => ipcRenderer.invoke(IPC_CHANNELS.GET_SETTINGS),
   updateSettings: (patch: Partial<Settings>) => ipcRenderer.invoke(IPC_CHANNELS.UPDATE_SETTINGS, patch),
   getAppVersion: () => ipcRenderer.invoke(IPC_CHANNELS.GET_APP_VERSION),
+  getMcpStatus: () => ipcRenderer.invoke(IPC_CHANNELS.GET_MCP_STATUS),
+  onEventsChanged: (listener: () => void) => {
+    ipcRenderer.on(IPC_CHANNELS.EVENTS_CHANGED, () => listener());
+  },
   minimizeWindow: notifyMain(IPC_CHANNELS.WINDOW_MINIMIZE),
   toggleMaximizeWindow: notifyMain(IPC_CHANNELS.WINDOW_TOGGLE_MAXIMIZE),
   hideWindow: notifyMain(IPC_CHANNELS.WINDOW_HIDE)

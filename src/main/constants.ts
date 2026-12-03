@@ -9,6 +9,9 @@ export const LEGACY_EVENTS_FILE_NAME = 'events.json';
 export const LEGACY_EVENTS_MIGRATED_SUFFIX = '.migrated';
 export const SETTINGS_FILE_NAME = 'settings.json';
 export const HIDDEN_LAUNCH_FLAG = '--hidden';
+export const EXECUTABLE_PATH_NAME = 'exe';
+export const USER_DATA_PATH_NAME = 'userData';
+export const UNINSTALLER_FILE_NAME = 'Uninstall SimpleCalendar.exe';
 export const USER_DATA_ENV_VARIABLE = 'SIMPLECALENDAR_USER_DATA';
 
 export const THEME_BACKGROUNDS = {

@@ -1,18 +1,22 @@
+import { EVENT_COLOR_IDS, type EventColorId } from '@shared/eventColorIds';
+
 export interface EventColor {
   id: string;
   label: string;
 }
 
-export const EVENT_COLORS: EventColor[] = [
-  { id: 'blue', label: 'Blau' },
-  { id: 'red', label: 'Rot' },
-  { id: 'orange', label: 'Orange' },
-  { id: 'yellow', label: 'Gelb' },
-  { id: 'green', label: 'Grün' },
-  { id: 'teal', label: 'Türkis' },
-  { id: 'purple', label: 'Lila' },
-  { id: 'gray', label: 'Grau' }
-];
+const EVENT_COLOR_LABELS: Record<EventColorId, string> = {
+  blue: 'Blau',
+  red: 'Rot',
+  orange: 'Orange',
+  yellow: 'Gelb',
+  green: 'Grün',
+  teal: 'Türkis',
+  purple: 'Lila',
+  gray: 'Grau'
+};
+
+export const EVENT_COLORS: EventColor[] = EVENT_COLOR_IDS.map((id) => ({ id, label: EVENT_COLOR_LABELS[id] }));
 
 export const DEFAULT_EVENT_COLOR = EVENT_COLORS[0].id;
 

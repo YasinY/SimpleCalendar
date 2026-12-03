@@ -1,8 +1,9 @@
-import { app, BrowserWindow, ipcMain, nativeTheme, Notification } from 'electron';
+import { app, BrowserWindow, ipcMain, nativeTheme, Notification, type IpcMainInvokeEvent } from 'electron';
 import {
   APP_LOCALE,
   APP_USER_MODEL_ID,
   DEVELOPMENT_APP_USER_MODEL_ID,
+  EXECUTABLE_PATH_NAME,
   HIDDEN_LAUNCH_FLAG,
   NOTIFICATION_BODY_SEPARATOR,
   NOTIFICATION_BODY_SUFFIX,
@@ -10,22 +11,28 @@ import {
   PRELOAD_PATH,
   RENDERER_ENTRY_PATH,
   THEME_BACKGROUNDS,
+  USER_DATA_PATH_NAME,
   WINDOW_OPTIONS
 } from './constants';
+import { isInstalledBuild } from './installedBuild';
+import { DATE_RANGE_SCHEMA, EVENT_ID_SCHEMA, OCCURRENCE_REF_SCHEMA, parseEventInput } from './ipc/ipcSchemas';
+import { createMcpAccess } from './mcp/createMcpAccess';
+import { resolveMcpPort } from './mcp/mcpPort';
 import { ReminderScheduler } from './reminders/ReminderScheduler';
 import { openStorage } from './storage/openStorage';
+import { lockNavigation } from './windowSecurity';
 import { IPC_CHANNELS } from '@shared/ipcChannels';
+import type { McpAccess } from './mcp/McpAccess';
 import type { CalendarStorage } from './storage/calendarStorage';
 import type { TrayManager } from './tray/TrayManager';
 import type { StartupSequence } from './startup/StartupSequence';
 import type { CalendarEvent } from '@shared/calendarEvent';
-import type { DateRange } from '@shared/dateRange';
-import type { EventInput } from '@shared/eventInput';
-import type { OccurrenceRef } from '@shared/occurrenceRef';
-import type { Settings } from '@shared/settings';
 import type { Theme } from '@shared/theme';
 
 const DID_FINISH_LOAD_EVENT = 'did-finish-load';
+const UNTRUSTED_SENDER_MESSAGE = 'ipc request from an untrusted sender';
+
+type IpcSender = Pick<IpcMainInvokeEvent, 'sender'>;
 
 const WINDOW_CONTROL_ACTIONS: Record<string, (window: BrowserWindow) => void> = {
   [IPC_CHANNELS.WINDOW_MINIMIZE]: (window) => window.minimize(),
@@ -39,6 +46,7 @@ export class MainApplication {
   readonly #dateFormatter = new Intl.DateTimeFormat(APP_LOCALE, NOTIFICATION_DATE_FORMAT);
   #storage: CalendarStorage | null = null;
   #scheduler: ReminderScheduler | null = null;
+  #mcp: McpAccess | null = null;
   #mainWindow: BrowserWindow | null = null;
   #isQuitting = false;
 
@@ -54,7 +62,7 @@ export class MainApplication {
     }
     app.on('second-instance', () => this.#revealWindow());
     app.on('before-quit', () => this.#markQuitting());
-    app.on('will-quit', () => this.#closeStorage());
+    app.on('will-quit', () => this.#shutDown());
     app.on('window-all-closed', () => {});
     app.on('activate', () => this.#revealWindow());
     void app.whenReady().then(() => this.#bootstrap());
@@ -64,7 +72,8 @@ export class MainApplication {
     app.setAppUserModelId(app.isPackaged ? APP_USER_MODEL_ID : DEVELOPMENT_APP_USER_MODEL_ID);
     this.#registerAutostart();
 
-    const storage = openStorage(app.getPath('userData'));
+    const userDataPath = app.getPath(USER_DATA_PATH_NAME);
+    const storage = openStorage(userDataPath);
     this.#storage = storage;
     this.#scheduler = new ReminderScheduler(storage.events, (event, eventDate) => this.#showNotification(event, eventDate));
 
@@ -72,7 +81,17 @@ export class MainApplication {
     this.#applyTheme(settings.theme);
     nativeTheme.on('updated', () => this.#mainWindow?.setBackgroundColor(this.#currentBackgroundColor()));
 
-    this.#registerIpcHandlers(storage);
+    const mcp = createMcpAccess({
+      events: storage.events,
+      userDataPath,
+      version: app.getVersion(),
+      port: resolveMcpPort(process.env),
+      onEventsChanged: () => this.#mainWindow?.webContents.send(IPC_CHANNELS.EVENTS_CHANGED)
+    });
+    this.#mcp = mcp;
+    void mcp.apply(settings.mcpEnabled);
+
+    this.#registerIpcHandlers(storage, mcp);
     this.#trayManager.create({ onOpen: () => this.#revealWindow(), onQuit: () => this.#quit() });
 
     this.#scheduler.start();
@@ -122,11 +141,12 @@ export class MainApplication {
         preload: PRELOAD_PATH,
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: false
+        sandbox: true
       }
     });
     window.removeMenu();
     const webContents = window.webContents;
+    lockNavigation(webContents);
     webContents.on('did-fail-load', (_event, code, description) => console.error('renderer load failed', code, description));
     webContents.on('render-process-gone', (_event, details) => console.error('renderer gone', details));
     void window.loadFile(RENDERER_ENTRY_PATH);
@@ -150,7 +170,8 @@ export class MainApplication {
     this.#isQuitting = true;
   }
 
-  #closeStorage(): void {
+  #shutDown(): void {
+    void this.#mcp?.apply(false);
     this.#storage?.database.$client.close();
   }
 
@@ -163,6 +184,7 @@ export class MainApplication {
 
   #registerAutostart(): void {
     if (!app.isPackaged) return;
+    if (!isInstalledBuild(app.getPath(EXECUTABLE_PATH_NAME))) return;
     app.setLoginItemSettings({
       openAtLogin: true,
       args: [HIDDEN_LAUNCH_FLAG]
@@ -171,27 +193,40 @@ export class MainApplication {
 
   #registerWindowControlHandlers(): void {
     for (const [channel, action] of Object.entries(WINDOW_CONTROL_ACTIONS)) {
-      ipcMain.on(channel, () => {
+      ipcMain.on(channel, (request) => {
         const window = this.#mainWindow;
-        if (!window) return;
+        if (!window || !this.#isFromMainWindow(request)) return;
         action(window);
       });
     }
   }
 
-  #registerIpcHandlers({ events, settings }: CalendarStorage): void {
-    ipcMain.handle(IPC_CHANNELS.GET_EVENTS, (_event, range: DateRange) => events.getBetween(range));
-    ipcMain.handle(IPC_CHANNELS.SAVE_EVENT, (_event, payload: EventInput) => events.save(payload));
-    ipcMain.handle(IPC_CHANNELS.SAVE_OCCURRENCE, (_event, payload: EventInput) => events.saveOccurrence(payload));
-    ipcMain.handle(IPC_CHANNELS.DELETE_EVENT, (_event, id: string) => events.delete(id));
-    ipcMain.handle(IPC_CHANNELS.DELETE_OCCURRENCE, (_event, ref: OccurrenceRef) => events.deleteOccurrence(ref));
-    ipcMain.handle(IPC_CHANNELS.GET_SETTINGS, () => settings.getAll());
-    ipcMain.handle(IPC_CHANNELS.GET_APP_VERSION, () => app.getVersion());
-    ipcMain.handle(IPC_CHANNELS.UPDATE_SETTINGS, (_event, patch: Partial<Settings>) => {
+  #isFromMainWindow({ sender }: IpcSender): boolean {
+    return sender === this.#mainWindow?.webContents;
+  }
+
+  #handleFromMainWindow(channel: string, handler: (payload: unknown) => unknown): void {
+    ipcMain.handle(channel, (request, payload: unknown) => {
+      if (!this.#isFromMainWindow(request)) throw new Error(UNTRUSTED_SENDER_MESSAGE);
+      return handler(payload);
+    });
+  }
+
+  #registerIpcHandlers({ events, settings }: CalendarStorage, mcp: McpAccess): void {
+    this.#handleFromMainWindow(IPC_CHANNELS.GET_EVENTS, (range) => events.getBetween(DATE_RANGE_SCHEMA.parse(range)));
+    this.#handleFromMainWindow(IPC_CHANNELS.SAVE_EVENT, (input) => events.save(parseEventInput(input)));
+    this.#handleFromMainWindow(IPC_CHANNELS.SAVE_OCCURRENCE, (input) => events.saveOccurrence(parseEventInput(input)));
+    this.#handleFromMainWindow(IPC_CHANNELS.DELETE_EVENT, (id) => events.delete(EVENT_ID_SCHEMA.parse(id)));
+    this.#handleFromMainWindow(IPC_CHANNELS.DELETE_OCCURRENCE, (ref) => events.deleteOccurrence(OCCURRENCE_REF_SCHEMA.parse(ref)));
+    this.#handleFromMainWindow(IPC_CHANNELS.GET_SETTINGS, () => settings.getAll());
+    this.#handleFromMainWindow(IPC_CHANNELS.GET_MCP_STATUS, () => mcp.status());
+    this.#handleFromMainWindow(IPC_CHANNELS.UPDATE_SETTINGS, async (patch) => {
       const updated = settings.update(patch);
       this.#applyTheme(updated.theme);
+      await mcp.apply(updated.mcpEnabled);
       return updated;
     });
+    ipcMain.handle(IPC_CHANNELS.GET_APP_VERSION, () => app.getVersion());
     this.#registerWindowControlHandlers();
   }
 }

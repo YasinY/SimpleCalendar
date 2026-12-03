@@ -9,6 +9,7 @@ const MONTHS_PER_YEAR = 12;
 const NO_SPAN = 0;
 const FIRST_OCCURRENCE = 0;
 const SINGLE_STEP = 1;
+const MAX_OCCURRENCE_STEPS = 1000000;
 
 export type OccurrenceSeries = Pick<CalendarEvent, 'date' | 'endDate' | 'recurrence'>;
 
@@ -39,10 +40,11 @@ export function expandOccurrences(series: OccurrenceSeries, { from, to }: DateRa
   const shift = SHIFT_BY_FREQUENCY[rule.frequency];
   const occurrences: string[] = [];
 
-  for (let index = FIRST_OCCURRENCE; ; index += 1) {
+  for (let index = FIRST_OCCURRENCE; index < MAX_OCCURRENCE_STEPS; index += 1) {
     const occurrence = toIsoDate(shift(start, index * rule.interval));
     if (occurrence > lastStart) return occurrences;
     if (skipped.has(occurrence) || shiftIsoDate(occurrence, span) < from) continue;
     occurrences.push(occurrence);
   }
+  return occurrences;
 }

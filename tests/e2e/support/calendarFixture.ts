@@ -12,6 +12,8 @@ export { expect } from '@playwright/test';
 
 const USER_DATA_ENV_VARIABLE = 'SIMPLECALENDAR_USER_DATA';
 const V8_COVERAGE_ENV_VARIABLE = 'NODE_V8_COVERAGE';
+const MCP_PORT_ENV_VARIABLE = 'SIMPLECALENDAR_MCP_PORT';
+const ANY_FREE_PORT = 0;
 const USER_DATA_PREFIX = 'simplecalendar-e2e-';
 const LEGACY_EVENTS_FILE_NAME = 'events.json';
 const SETTINGS_FILE_NAME = 'settings.json';
@@ -27,7 +29,8 @@ export const DEFAULT_LAUNCH_OPTIONS: CalendarLaunchOptions = {
   args: [],
   legacyEvents: null,
   settings: null,
-  visible: false
+  visible: false,
+  mcpPort: ANY_FREE_PORT
 };
 
 interface CalendarFixtures {
@@ -40,11 +43,12 @@ function seedUserData(userData: string, { legacyEvents, settings }: CalendarLaun
   if (settings) writeFileSync(path.join(userData, SETTINGS_FILE_NAME), JSON.stringify(settings));
 }
 
-function buildEnvironment(userData: string): Record<string, string> {
+function buildEnvironment(userData: string, mcpPort: number): Record<string, string> {
   return {
     ...(process.env as Record<string, string>),
     [V8_COVERAGE_ENV_VARIABLE]: MAIN_RAW_COVERAGE_DIR,
     [USER_DATA_ENV_VARIABLE]: userData,
+    [MCP_PORT_ENV_VARIABLE]: String(mcpPort),
     [SPLASH_MINIMUM_ENV_VARIABLE]: String(NO_SPLASH_DELAY_MS)
   };
 }
@@ -76,7 +80,7 @@ export async function launchCalendar(options: CalendarLaunchOptions): Promise<Ru
   mkdirSync(MAIN_RAW_COVERAGE_DIR, { recursive: true });
   const app = await electron.launch({
     args: buildArguments(options),
-    env: buildEnvironment(userData)
+    env: buildEnvironment(userData, options.mcpPort)
   });
   const page = await acquireMainPage(app);
   await page.coverage.startJSCoverage({ resetOnNavigation: false });

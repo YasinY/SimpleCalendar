@@ -10,5 +10,7 @@ export const IPC_CHANNELS = {
   WINDOW_TOGGLE_MAXIMIZE: 'window:toggle-maximize',
   WINDOW_HIDE: 'window:hide',
   GET_APP_VERSION: 'app:get-version',
+  GET_MCP_STATUS: 'mcp:get-status',
+  EVENTS_CHANGED: 'events:changed',
   SPLASH_STATUS: 'splash:status'
 } as const;

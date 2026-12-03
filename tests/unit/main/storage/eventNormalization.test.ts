@@ -10,6 +10,7 @@ import {
   toStoredReminder,
   toStoredText
 } from '@main/storage/eventNormalization';
+import { MAX_COLOR_LENGTH, MAX_REMINDER_MINUTES, MAX_TITLE_LENGTH } from '@main/validation/eventLimits';
 import { createCalendarEvent } from '@tests/support/calendarEventFactory';
 import type { StoredRecurrence } from '@main/storage/storedEvent';
 import type { EventInput } from '@shared/eventInput';
@@ -49,6 +50,7 @@ describe('toStoredEndDate', () => {
     expect(toStoredEndDate(START_DATE, undefined)).toBeNull();
     expect(toStoredEndDate(START_DATE, EMPTY_TEXT)).toBeNull();
     expect(toStoredEndDate(START_DATE, NUMBER_VALUE)).toBeNull();
+    expect(toStoredEndDate(START_DATE, 'zzz')).toBeNull();
   });
 
   it('keeps only end dates after the start date', () => {
@@ -63,6 +65,7 @@ describe('toStoredEndTime', () => {
     expect(toStoredEndTime(START_TIME, undefined, false)).toBeNull();
     expect(toStoredEndTime(START_TIME, null, false)).toBeNull();
     expect(toStoredEndTime(START_TIME, EMPTY_TEXT, true)).toBeNull();
+    expect(toStoredEndTime(START_TIME, 'zzz', true)).toBeNull();
   });
 
   it('keeps only end times after the start time on a single day', () => {
@@ -78,9 +81,13 @@ describe('toStoredEndTime', () => {
 
 describe('toStoredText', () => {
   it('trims strings and replaces other values with an empty text', () => {
-    expect(toStoredText(PADDED_TEXT)).toBe(TRIMMED_TEXT);
-    expect(toStoredText(NUMBER_VALUE)).toBe(EMPTY_TEXT);
-    expect(toStoredText(undefined)).toBe(EMPTY_TEXT);
+    expect(toStoredText(PADDED_TEXT, MAX_TITLE_LENGTH)).toBe(TRIMMED_TEXT);
+    expect(toStoredText(NUMBER_VALUE, MAX_TITLE_LENGTH)).toBe(EMPTY_TEXT);
+    expect(toStoredText(undefined, MAX_TITLE_LENGTH)).toBe(EMPTY_TEXT);
+  });
+
+  it('cuts texts that are longer than allowed', () => {
+    expect(toStoredText('x'.repeat(MAX_TITLE_LENGTH + 1), MAX_TITLE_LENGTH)).toHaveLength(MAX_TITLE_LENGTH);
   });
 });
 
@@ -93,12 +100,22 @@ describe('toStoredColor', () => {
     expect(toStoredColor(EMPTY_TEXT)).toBeNull();
     expect(toStoredColor(NUMBER_VALUE)).toBeNull();
     expect(toStoredColor(null)).toBeNull();
+    expect(toStoredColor('x'.repeat(MAX_COLOR_LENGTH + 1))).toBeNull();
   });
 });
 
 describe('toStoredReminder', () => {
-  it('keeps finite numbers', () => {
+  it('keeps whole minutes within the supported range', () => {
     expect(toStoredReminder(REMINDER_MINUTES)).toBe(REMINDER_MINUTES);
+    expect(toStoredReminder(0)).toBe(0);
+    expect(toStoredReminder(MAX_REMINDER_MINUTES)).toBe(MAX_REMINDER_MINUTES);
+  });
+
+  it('drops fractions and minutes outside the supported range', () => {
+    expect(toStoredReminder(1.5)).toBeNull();
+    expect(toStoredReminder(-1)).toBeNull();
+    expect(toStoredReminder(MAX_REMINDER_MINUTES + 1)).toBeNull();
+    expect(toStoredReminder(9e15)).toBeNull();
   });
 
   it('drops non-finite numbers and non-number values', () => {

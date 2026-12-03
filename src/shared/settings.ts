@@ -9,4 +9,5 @@ export interface Settings {
   weatherLocation: WeatherLocation | null;
   viewMode: ViewMode;
   autoUpdate: boolean;
+  mcpEnabled: boolean;
 }
